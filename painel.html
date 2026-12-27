@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel de vídeos — Borgez Edições</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07050c; --surface:#13101d; --surface2:#1a1428; --text:#efecf5; --muted:#a19bb3;
+  --accent:#8f3dff; --accent2:#c9a6ff; --accent3:#ff4fd8; --line:#2a2140; --line2:rgba(201,166,255,.22);
+  --ok:#5ee6a8; --warn:#ffc46b; --err:#ff8a8a;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Figtree",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:var(--bg);color:var(--text);font:400 1rem/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative;
+  background-image:
+    radial-gradient(60vw 50vw at 8% -10%,rgba(143,61,255,.20),transparent 62%),
+    radial-gradient(46vw 44vw at 96% 4%,rgba(255,79,216,.09),transparent 62%),
+    radial-gradient(60vw 50vw at 50% 115%,rgba(91,33,201,.18),transparent 62%);
+  background-attachment:fixed}
+a{color:var(--accent2)}
+a:hover{color:#fff}
+code{font:500 .86em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:rgba(201,166,255,.10);border:1px solid var(--line);padding:.1em .38em;border-radius:6px;color:#e9e2f8;white-space:nowrap}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+::selection{background:rgba(143,61,255,.55);color:#fff}
+header,main,footer{position:relative;z-index:1}
+header{max-width:1020px;margin:0 auto;padding:1.1rem 1.2rem .4rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.brand{font:800 1.1rem var(--display);text-decoration:none;color:var(--text);letter-spacing:-.01em}
+.brand:hover{color:#fff}
+.brand span{background:linear-gradient(90deg,var(--accent2),var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent2);border:1px solid var(--line2);border-radius:999px;padding:.22rem .6rem}
+header .site{margin-left:auto;font-size:.88rem;font-weight:600;text-decoration:none}
+main{max-width:1020px;margin:0 auto;padding:1rem 1.2rem 2rem}
+.card{background:linear-gradient(160deg,rgba(26,20,40,.82),rgba(13,10,22,.82));border:1px solid var(--line);border-radius:22px;padding:clamp(1.1rem,3vw,1.7rem);margin-bottom:1.1rem;
+  box-shadow:0 30px 80px -52px rgba(143,61,255,.55),inset 0 1px 0 rgba(255,255,255,.05);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+h1{font:800 clamp(1.55rem,3.4vw,2.15rem)/1.1 var(--display);letter-spacing:-.02em;
+  background:linear-gradient(115deg,#fff 25%,var(--accent2) 75%,#f5b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:.5rem}
+h2{font:800 1.25rem var(--display);letter-spacing:-.01em;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px 2px rgba(143,61,255,.9);flex:none}
+h3{font:800 1.05rem var(--display);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.45rem}
+.lead{color:var(--muted);max-width:70ch;margin-bottom:1.15rem}
+.lead strong{color:var(--text);font-weight:600}
+.pill{font:700 .64rem/1 var(--body);letter-spacing:.07em;text-transform:uppercase;color:#fff;background:linear-gradient(135deg,var(--accent),#b44dff);border-radius:999px;padding:.28rem .55rem}
+
+/* área de arrastar */
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;text-align:center;padding:clamp(1.6rem,5vw,2.4rem) 1.2rem;margin-top:.4rem;cursor:pointer;
+  border:2px dashed rgba(201,166,255,.30);border-radius:18px;background:radial-gradient(60% 80% at 50% 0%,rgba(143,61,255,.12),transparent 70%),rgba(7,5,12,.45);
+  transition:border-color .2s,background .2s,transform .2s,box-shadow .2s}
+.drop:hover,.drop:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px rgba(143,61,255,.14),0 18px 50px -30px rgba(143,61,255,.9)}
+.drop.over{border-color:var(--accent2);background:radial-gradient(60% 80% at 50% 0%,rgba(143,61,255,.28),transparent 70%),rgba(13,10,22,.75);transform:scale(1.006)}
+.drop-ico{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:600 1.6rem/1 var(--body);color:#fff;
+  background:linear-gradient(135deg,var(--accent),#b44dff);box-shadow:0 12px 30px -10px rgba(143,61,255,.95),inset 0 1px 0 rgba(255,255,255,.25);margin-bottom:.25rem;pointer-events:none}
+.drop strong{font-size:1.05rem;font-weight:600}
+.drop small{color:var(--muted);font-size:.84rem;max-width:52ch}
+.repo-line{margin-top:.9rem;font-size:.86rem;color:var(--muted);display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.repo-line b{color:var(--text);font-weight:600}
+.repo-line .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);flex:none}
+.repo-line.erro .dot{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+.repo-line.erro{color:var(--warn)}
+
+/* fila */
+.fila-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.35rem}
+.fila-head h2 span{font:600 .88rem var(--body);color:var(--accent2);letter-spacing:0}
+.link{all:unset;cursor:pointer;font-size:.82rem;font-weight:600;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--accent2)}
+.link[hidden]{display:none}
+.fila{display:grid;gap:.7rem;margin-top:.7rem}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:.95rem;align-items:center;padding:.7rem .8rem;border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(140deg,rgba(27,21,42,.85),rgba(15,12,24,.85));transition:border-color .25s,box-shadow .25s}
+.item.enviado,.item.salvo{border-color:rgba(94,230,168,.35)}
+.item.erro{border-color:rgba(255,138,138,.45)}
+.thumb{position:relative;width:126px;height:78px;border-radius:11px;overflow:hidden;background:#0b0814;border:1px solid var(--line);flex:none}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.semcapa{position:absolute;inset:0;display:grid;place-items:center;font-size:.72rem;color:var(--muted);text-align:center;padding:0 .4rem;line-height:1.3}
+.info{min-width:0}
+.orig{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap;line-height:1.3}
+.orig strong{font-size:.95rem;font-weight:600;overflow-wrap:anywhere}
+.orig span{color:var(--muted);font-size:.8rem;white-space:nowrap}
+.dest{margin-top:.28rem;font-size:.86rem;color:var(--muted);display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.dest code{color:#fff;background:rgba(143,61,255,.20);border-color:rgba(201,166,255,.30)}
+.dest.fora code{background:rgba(255,196,107,.14);border-color:rgba(255,196,107,.45);color:var(--warn)}
+.dest .limite{color:var(--warn);font-size:.78rem;font-weight:600}
+.tipo{display:inline-block;font-size:.64rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:.18rem .5rem;border-radius:999px;border:1px solid}
+.tipo.longo{color:var(--accent2);border-color:rgba(201,166,255,.4);background:rgba(143,61,255,.16)}
+.tipo.curto{color:#ffb8ee;border-color:rgba(255,79,216,.4);background:rgba(255,79,216,.12)}
+.st{margin-top:.3rem;font-size:.82rem;color:var(--muted)}
+.st.ok{color:var(--ok)}
+.st.warn{color:var(--warn)}
+.st.err{color:var(--err);overflow-wrap:anywhere}
+.st.wait{color:var(--accent2)}
+.barra{height:4px;border-radius:99px;background:rgba(201,166,255,.14);overflow:hidden;margin-top:.5rem;max-width:420px}
+.barra i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent3));box-shadow:0 0 10px rgba(143,61,255,.85);transition:width .15s linear}
+.remover{all:unset;cursor:pointer;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:1.15rem;line-height:1;border:1px solid transparent;transition:color .2s,border-color .2s,background .2s}
+.remover:hover{color:#fff;border-color:rgba(255,138,138,.5);background:rgba(255,138,138,.12)}
+.remover:disabled{opacity:.35;cursor:default}
+
+/* enviar */
+.envio-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.9rem}
+.envio-box{border:1px solid var(--line);border-radius:16px;padding:1.1rem 1.15rem;background:rgba(7,5,12,.42);display:flex;flex-direction:column;gap:.7rem;align-items:flex-start}
+.envio-box p{color:var(--muted);font-size:.9rem}
+.envio-box p strong{color:var(--text);font-weight:600}
+.token-row{display:flex;gap:.45rem;width:100%}
+.token-row input{flex:1;min-width:0;font:500 .9rem ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text);background:rgba(7,5,12,.8);border:1px solid var(--line);border-radius:11px;padding:.68rem .8rem;transition:border-color .2s,box-shadow .2s}
+.token-row input::placeholder{color:var(--muted);opacity:.7}
+.token-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(143,61,255,.25)}
+.ghost{all:unset;cursor:pointer;box-sizing:border-box;display:inline-grid;place-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:11px;color:var(--muted);font-size:.95rem;transition:color .2s,border-color .2s}
+.ghost:hover{color:var(--accent2);border-color:var(--accent)}
+.check{display:flex;align-items:center;gap:.5rem;font-size:.84rem;color:var(--muted);cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;padding:.8rem 1.4rem;border-radius:999px;color:#fff;font:700 .98rem var(--display);
+  background:linear-gradient(135deg,var(--accent),#7a2cff 55%,#b44dff);box-shadow:0 14px 36px -14px rgba(143,61,255,.95),inset 0 1px 0 rgba(255,255,255,.22);transition:transform .2s,box-shadow .2s,filter .2s,border-color .2s,color .2s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 18px 46px -12px rgba(143,61,255,1)}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:rgba(19,16,29,.7);color:var(--text);border:1px solid var(--line2);box-shadow:none;font-weight:600;font-family:var(--body);font-size:.9rem}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent2);transform:translateY(-2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none;box-shadow:none}
+.botoes{display:flex;gap:.6rem;flex-wrap:wrap}
+.mini{font-size:.82rem;color:var(--muted)}
+.mini.ok{color:var(--ok)} .mini.err{color:var(--err)} .mini.wait{color:var(--accent2)}
+.ajuda{font-size:.85rem;color:var(--muted);width:100%}
+.ajuda summary{cursor:pointer;color:var(--accent2);font-weight:600}
+.ajuda summary:hover{color:#fff}
+.ajuda ol{margin:.6rem 0 0 1.15rem;display:grid;gap:.4rem}
+.ajuda li{padding-left:.15rem}
+.resultado{scroll-margin-top:1rem}
+.resultado.ok{border-color:rgba(94,230,168,.4);box-shadow:0 30px 80px -52px rgba(94,230,168,.45),inset 0 1px 0 rgba(255,255,255,.05)}
+.resultado.err{border-color:rgba(255,138,138,.45);box-shadow:0 30px 80px -52px rgba(255,138,138,.4),inset 0 1px 0 rgba(255,255,255,.05)}
+.resultado[hidden]{display:none}
+.resultado p{color:var(--muted);font-size:.92rem;margin-top:.25rem}
+.resultado a{font-weight:600}
+footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--muted);font-size:.8rem}
+@media (max-width:760px){
+  .envio-grid{grid-template-columns:1fr}
+}
+@media (max-width:580px){
+  main{padding:.8rem .7rem 1.5rem}
+  header{padding:.9rem .9rem .3rem}
+  .item{grid-template-columns:auto 1fr;gap:.7rem}
+  .thumb{width:82px;height:64px}
+  .remover{grid-column:2;justify-self:end;margin-top:-.4rem}
+  .dest{font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="https://borgez-edicoes.github.io/">Borgez <span>Edições</span></a>
+  <span class="tag">Painel de vídeos</span>
+  <a class="site" href="https://borgez-edicoes.github.io/" target="_blank" rel="noopener">Ver site ↗</a>
+</header>
+
+<main>
+  <section class="card">
+    <h1>Adicionar vídeos ao site</h1>
+    <p class="lead">Arraste os arquivos <strong>.mp4</strong> aqui. O painel vê sozinho se o vídeo é <strong>longo</strong> (deitado) ou <strong>curto</strong> (em pé), numera na sequência certa (<code>longo-6</code>, <code>curto-7</code>…), gera a capa em JPG e envia tudo pro GitHub num único commit. <strong>Não precisa mexer no <code>index.html</code>.</strong></p>
+
+    <label class="drop" id="drop" for="files">
+      <span class="drop-ico" aria-hidden="true">+</span>
+      <strong>Arraste os vídeos aqui ou clique para escolher</strong>
+      <small>Pode escolher vários .mp4 de uma vez · MP4 (H.264) · o site mostra até 20 vídeos de cada tipo</small>
+    </label>
+    <input type="file" id="files" accept="video/mp4,.mp4" multiple hidden>
+
+    <div class="repo-line" id="repoLine"><span class="dot"></span><span>Conferindo o repositório…</span></div>
+  </section>
+
+  <section class="card" id="filaCard" hidden>
+    <div class="fila-head">
+      <h2>Fila <span id="filaResumo"></span></h2>
+      <button class="link" id="limpar" type="button">Limpar fila</button>
+    </div>
+    <div id="fila" class="fila"></div>
+  </section>
+
+  <section class="card">
+    <h2>Enviar</h2>
+    <div class="envio-grid">
+      <div class="envio-box">
+        <h3>1 · Direto pro GitHub <span class="pill">recomendado</span></h3>
+        <p>Cole um token do GitHub com permissão <strong>Contents: Read and write</strong> neste repositório. O token fica só no seu navegador e não vai pra lugar nenhum além do próprio GitHub.</p>
+        <div class="token-row">
+          <input type="password" id="token" placeholder="github_pat_…" autocomplete="off" spellcheck="false" aria-label="Token do GitHub">
+          <button type="button" id="verToken" class="ghost" aria-label="Mostrar ou esconder o token" title="Mostrar / esconder">👁</button>
+        </div>
+        <label class="check"><input type="checkbox" id="lembrar"> Lembrar o token neste navegador</label>
+        <button type="button" id="enviarGh" class="btn primario" disabled>Enviar para o GitHub</button>
+        <p class="mini" id="statusGh" role="status" aria-live="polite"></p>
+        <details class="ajuda">
+          <summary>Como criar o token (só uma vez)</summary>
+          <ol>
+            <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> logado no <code>borgez-edicoes</code>.</li>
+            <li><strong>Token name:</strong> <code>painel-videos</code> · <strong>Expiration:</strong> 90 dias (ou “No expiration”).</li>
+            <li><strong>Repository access:</strong> Only select repositories → <code>borgez-edicoes.github.io</code>.</li>
+            <li><strong>Permissions → Repository permissions → Contents:</strong> <em>Read and write</em>.</li>
+            <li>Clique em <strong>Generate token</strong>, copie o código <code>github_pat_…</code> e cole aqui em cima.</li>
+          </ol>
+        </details>
+      </div>
+      <div class="envio-box">
+        <h3>2 · Sem token (na mão)</h3>
+        <p>O painel renomeia os arquivos e gera as capas. Depois é só jogar os arquivos salvos na página de upload do GitHub pelo navegador.</p>
+        <div class="botoes">
+          <button type="button" id="salvarPasta" class="btn" disabled>Salvar em uma pasta…</button>
+          <button type="button" id="baixar" class="btn ghost" disabled>Baixar arquivos</button>
+        </div>
+        <p class="mini" id="statusLocal" role="status" aria-live="polite"></p>
+        <p class="mini"><a id="uploadLink" href="https://github.com/borgez-edicoes/borgez-edicoes.github.io/upload/main" target="_blank" rel="noopener">Abrir a página de upload do GitHub ↗</a> — arraste os arquivos salvos pra lá e clique em <em>Commit changes</em>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card resultado" id="resultado" hidden></section>
+</main>
+
+<footer>Painel interno da Borgez Edições · página não divulgada · o site atualiza sozinho 1–2 minutos depois do envio.</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ================= CONFIG ================= */
+  const OWNER = "borgez-edicoes";
+  const REPO = "borgez-edicoes.github.io";
+  const BRANCH = "main";
+  const MAX_VIDEOS = 20;                     // mesmo maxVideos do index.html
+  const API = "https://api.github.com";
+  const SITE = "https://borgez-edicoes.github.io/";
+  const UPLOAD_URL = `https://github.com/${OWNER}/${REPO}/upload/${BRANCH}`;
+  const TOKEN_KEY = "borgez_painel_token";
+
+  const CAPA = { longo: { w: 960, h: 540 }, curto: { w: 540, h: 960 } };
+
+  const $ = id => document.getElementById(id);
+  const drop = $("drop"), input = $("files"), fila = $("fila"), filaCard = $("filaCard"), filaResumo = $("filaResumo"),
+        limpar = $("limpar"), tokenInput = $("token"), verToken = $("verToken"), lembrar = $("lembrar"),
+        enviarGh = $("enviarGh"), statusGh = $("statusGh"), salvarPasta = $("salvarPasta"), baixar = $("baixar"),
+        statusLocal = $("statusLocal"), resultado = $("resultado"), repoLine = $("repoLine");
+
+  const estado = {
+    base: { curto: 7, longo: 6 },   // próximo número livre; confirmado ao consultar o repositório
+    baseConfirmada: false,
+    itens: [],
+    enviando: false,
+    seq: 0
+  };
+
+  /* ================= UTILIDADES ================= */
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtMB = b => (b / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: b > 10485760 ? 0 : 1 }) + " MB";
+  const fmtDur = s => {
+    if (!s || !isFinite(s)) return "";
+    const m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return `${m}:${String(r).padStart(2, "0")}`;
+  };
+  function mensagemErro(status, msg) {
+    if (status === 401) return "Token inválido ou expirado. Gere um novo token e cole aqui.";
+    if (status === 403) {
+      if (/rate limit/i.test(msg || "")) return "O GitHub limitou as consultas agora. Espere alguns minutos ou use um token.";
+      return "O GitHub recusou a operação. Confira se o token tem a permissão Contents: Read and write neste repositório.";
+    }
+    if (status === 404) return "Não encontrei o repositório ou o branch (ou o token não tem acesso a ele).";
+    if (status === 422) return "O GitHub recusou os dados enviados (422). " + (msg || "");
+    return msg ? `O GitHub respondeu ${status}: ${msg}` : `O GitHub respondeu ${status}.`;
+  }
+
+  /* ================= GITHUB API ================= */
+  async function gh(path, { method = "GET", body, token } = {}) {
+    const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body) headers["Content-Type"] = "application/json";
+    let r;
+    try {
+      r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+    } catch (e) {
+      throw new Error("Não consegui falar com o GitHub. Confira sua internet e tente de novo.");
+    }
+    if (!r.ok) {
+      let msg = "";
+      try { msg = (await r.json()).message || ""; } catch (e) {}
+      const err = new Error(mensagemErro(r.status, msg));
+      err.status = r.status;
+      throw err;
+    }
+    return r.status === 204 ? null : r.json();
+  }
+
+  async function buscarNumeros(token) {
+    const j = await gh(`/repos/${OWNER}/${REPO}/git/trees/${BRANCH}`, { token });
+    const max = { curto: 0, longo: 0 };
+    for (const e of j.tree || []) {
+      const m = /^(curto|longo)-(\d+)\.(?:mp4|jpg)$/i.exec(e.path || "");
+      if (m) { const tp = m[1].toLowerCase(); max[tp] = Math.max(max[tp], Number(m[2])); }
+    }
+    return { curto: max.curto + 1, longo: max.longo + 1 };
+  }
+
+  function aplicarBase(base) {
+    estado.base = { curto: base.curto, longo: base.longo };
+    estado.baseConfirmada = true;
+    repoLine.classList.remove("erro");
+    repoLine.innerHTML = `<span class="dot"></span><span>Repositório <b>${OWNER}/${REPO}</b> · branch <b>${BRANCH}</b> · próximos números: <b>longo-${base.longo}</b> e <b>curto-${base.curto}</b></span>`;
+  }
+  function mostrarRepoIndisponivel() {
+    estado.baseConfirmada = false;
+    repoLine.classList.add("erro");
+    repoLine.innerHTML = `<span class="dot"></span><span>Não consegui consultar o repositório agora (o GitHub limita consultas sem token). Usando <b>longo-${estado.base.longo}</b> e <b>curto-${estado.base.curto}</b> como base — o número é conferido de novo na hora do envio.</span>`;
+  }
+
+  /* ================= BASE64 + UPLOAD DE BLOB ================= */
+  const paraBase64 = blob => new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const s = String(fr.result); res(s.slice(s.indexOf(",") + 1)); };
+    fr.onerror = () => rej(new Error("Não consegui ler o arquivo."));
+    fr.readAsDataURL(blob);
+  });
+
+  function enviarBlob(b64, token, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API}/repos/${OWNER}/${REPO}/git/blobs`);
+      xhr.setRequestHeader("Accept", "application/vnd.github+json");
+      xhr.setRequestHeader("X-GitHub-Api-Version", "2022-11-28");
+      xhr.setRequestHeader("Authorization", "Bearer " + token);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.upload.onprogress = e => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { reject(new Error("Resposta inesperada do GitHub.")); }
+        } else {
+          let msg = "";
+          try { msg = JSON.parse(xhr.responseText).message || ""; } catch (e) {}
+          reject(new Error(mensagemErro(xhr.status, msg)));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Falha de rede ao enviar o arquivo. Confira sua internet e tente de novo."));
+      xhr.onabort = () => reject(new Error("Envio cancelado."));
+      xhr.send(JSON.stringify({ content: b64, encoding: "base64" }));
+    });
+  }
+
+  /* ================= ANALISAR VÍDEO + CAPA ================= */
+  async function analisar(item) {
+    const previa = /^(curto|longo)-\d+/i.exec(item.file.name);
+    const url = URL.createObjectURL(item.file);
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto";
+    try {
+      await new Promise((res, rej) => {
+        v.onloadedmetadata = res;
+        v.onerror = () => rej(new Error("formato não suportado"));
+        v.src = url;
+      });
+      item.w = v.videoWidth; item.h = v.videoHeight;
+      item.dur = isFinite(v.duration) ? v.duration : 0;
+      item.tipo = item.h > item.w ? "curto" : "longo";
+
+      // vai pra um quadro mais ou menos 1s pra frente (evita capa preta)
+      const alvo = item.dur > 0 ? Math.min(1.2, Math.max(0.15, item.dur * 0.12), Math.max(0, item.dur - 0.05)) : 0.5;
+      await new Promise(res => {
+        let feito = false;
+        const fim = () => { if (feito) return; feito = true; clearTimeout(t); res(); };
+        const t = setTimeout(fim, 3500);
+        v.onseeked = fim;
+        try { v.currentTime = alvo; } catch (e) { fim(); }
+        if (v.readyState >= 2 && Math.abs(v.currentTime - alvo) < 0.05) setTimeout(fim, 150);
+      });
+      if (v.readyState < 2 || !v.videoWidth) throw new Error("sem quadro");
+
+      const { w: W, h: H } = CAPA[item.tipo];
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const ctx = c.getContext("2d");
+      const escala = Math.max(W / v.videoWidth, H / v.videoHeight);
+      const sw = W / escala, sh = H / escala;
+      ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.86));
+      if (!blob) throw new Error("capa vazia");
+      item.capaBlob = blob;
+      item.capaUrl = URL.createObjectURL(blob);
+    } catch (e) {
+      item.aviso = "Não consegui gerar a capa aqui" + (previa ? " — usei o tipo pelo nome do arquivo." : " — o site vai usar o primeiro quadro do vídeo.");
+      if (!item.w) {
+        if (previa) item.tipo = previa[1].toLowerCase();
+        else item.aviso = "Não consegui ler as informações do vídeo e o nome não começa com curto-/longo-. Vou tratar como longo; confira antes de enviar.";
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+      v.removeAttribute("src");
+      try { v.load(); } catch (e) {}
+    }
+    item.status = "pronto";
+    renumerar();
+    render();
+  }
+
+  /* ================= FILA ================= */
+  function renumerar() {
+    const cont = { curto: estado.base.curto, longo: estado.base.longo };
+    for (const it of estado.itens) {
+      if (it.status === "enviado") continue; // mantém o nome de quem já foi enviado
+      it.numero = cont[it.tipo]++;
+      it.nome = `${it.tipo}-${it.numero}`;
+    }
+  }
+
+  function adicionar(lista) {
+    const arquivos = [...lista];
+    if (!arquivos.length) return;
+    const ignorados = [];
+    const novos = [];
+    for (const f of arquivos) {
+      if (!/\.mp4$/i.test(f.name)) { ignorados.push(f.name); continue; }
+      const item = {
+        id: ++estado.seq, file: f, nome: "", tipo: "longo", numero: 0, w: 0, h: 0, dur: 0,
+        capaBlob: null, capaUrl: "", aviso: "", status: "analisando", etapa: "video", prog: 0, msg: ""
+      };
+      estado.itens.push(item);
+      novos.push(item);
+    }
+    if (ignorados.length) mostrarResultado("err", `<strong>Alguns arquivos foram ignorados:</strong> só aceito <code>.mp4</code>. (${ignorados.map(esc).join(", ")})`);
+    if (!novos.length) return;
+    renumerar();
+    render();
+    for (const item of novos) analisar(item);
+  }
+
+  function remover(id) {
+    if (estado.enviando) return;
+    const i = estado.itens.findIndex(x => x.id === id);
+    if (i < 0) return;
+    const [it] = estado.itens.splice(i, 1);
+    if (it.capaUrl) URL.revokeObjectURL(it.capaUrl);
+    renumerar();
+    render();
+  }
+
+  const concluido = i => ["enviado", "salvo", "baixado"].includes(i.status);
+  const temPendentes = () => estado.itens.some(i => !concluido(i));
+  const temAnalisando = () => estado.itens.some(i => i.status === "analisando");
+
+  function textoStatus(i) {
+    switch (i.status) {
+      case "analisando": return "Analisando o vídeo e gerando a capa…";
+      case "pronto": return i.aviso || "Pronto para enviar";
+      case "enviando":
+        if (i.etapa === "capa") return `Enviando capa ${i.nome}.jpg… ${Math.round((i.prog || 0) * 100)}%`;
+        return i.prog >= 0.995 ? `Enviando vídeo ${i.nome}.mp4… aguardando o GitHub` : `Enviando vídeo ${i.nome}.mp4… ${Math.round((i.prog || 0) * 100)}%`;
+      case "enviado": return "Enviado ✓";
+      case "salvo": return "Salvo na pasta ✓";
+      case "baixado": return "Baixado ✓";
+      case "erro": return i.msg || "Deu erro";
+      default: return "";
+    }
+  }
+  function classeStatus(i) {
+    if (i.status === "pronto") return i.aviso ? "warn" : "ok";
+    if (i.status === "analisando" || i.status === "enviando") return "wait";
+    if (concluido(i)) return "ok";
+    if (i.status === "erro") return "err";
+    return "";
+  }
+  function barraPct(i) {
+    const p = Math.max(0, Math.min(1, i.prog || 0));
+    return i.etapa === "capa" ? 92 + p * 8 : p * 92;
+  }
+
+  function htmlItem(i) {
+    const thumb = i.capaUrl ? `<img src="${i.capaUrl}" alt="Capa de ${esc(i.nome)}">` : `<span class="semcapa">${i.status === "analisando" ? "gerando capa…" : "sem capa"}</span>`;
+    const det = [i.w ? `${i.w}×${i.h}` : "", i.dur ? fmtDur(i.dur) : "", fmtMB(i.file.size)].filter(Boolean).join(" · ");
+    const fora = i.numero > MAX_VIDEOS;
+    const podeRemover = !estado.enviando && i.status !== "enviado";
+    return `<div class="item ${i.status}" data-id="${i.id}">
+      <div class="thumb">${thumb}</div>
+      <div class="info">
+        <div class="orig"><strong>${esc(i.file.name)}</strong><span>${det}</span></div>
+        <div class="dest${fora ? " fora" : ""}">
+          <span class="tipo ${i.tipo}">${i.tipo === "curto" ? "Curto" : "Longo"}</span>
+          <span>→</span> <code>${i.nome}.mp4</code> ${i.capaBlob ? `<span>+</span> <code>${i.nome}.jpg</code>` : ""}
+          ${fora ? `<span class="limite">passa do limite de ${MAX_VIDEOS} vídeos do site</span>` : ""}
+        </div>
+        <div class="st ${classeStatus(i)}">${esc(textoStatus(i))}</div>
+        <div class="barra"${i.status === "enviando" ? "" : " hidden"}><i style="width:${barraPct(i)}%"></i></div>
+      </div>
+      <button class="remover" type="button" data-remover="${i.id}" aria-label="Remover ${esc(i.file.name)}" title="Remover da fila" ${podeRemover ? "" : "disabled"}>×</button>
+    </div>`;
+  }
+
+  function atualizarLinha(i) {
+    const el = fila.querySelector(`.item[data-id="${i.id}"]`);
+    if (!el) return;
+    const st = el.querySelector(".st");
+    st.textContent = textoStatus(i);
+    st.className = "st " + classeStatus(i);
+    const barra = el.querySelector(".barra");
+    if (barra) { barra.hidden = i.status !== "enviando"; barra.firstElementChild.style.width = barraPct(i) + "%"; }
+    el.className = "item " + i.status;
+  }
+
+  function render() {
+    const itens = estado.itens;
+    filaCard.hidden = itens.length === 0;
+    fila.innerHTML = itens.map(htmlItem).join("");
+    const pend = itens.filter(i => !concluido(i) && i.status !== "analisando");
+    const nomes = t => pend.filter(i => i.tipo === t).sort((a, b) => a.numero - b.numero).map(i => i.nome).join(", ");
+    const partes = [nomes("longo"), nomes("curto")].filter(Boolean);
+    filaResumo.textContent = partes.length ? "→ " + partes.join(" · ") : "";
+    limpar.hidden = !itens.length || estado.enviando;
+
+    const bloqueado = estado.enviando || temAnalisando() || !temPendentes();
+    enviarGh.disabled = bloqueado;
+    salvarPasta.disabled = bloqueado;
+    baixar.disabled = bloqueado;
+    enviarGh.textContent = estado.enviando ? "Enviando…" : temAnalisando() ? "Analisando vídeos…" : "Enviar para o GitHub";
+  }
+
+  fila.addEventListener("click", e => {
+    const b = e.target.closest("[data-remover]");
+    if (b) remover(Number(b.dataset.remover));
+  });
+  limpar.addEventListener("click", () => {
+    if (estado.enviando) return;
+    estado.itens.forEach(i => { if (i.capaUrl) URL.revokeObjectURL(i.capaUrl); });
+    estado.itens = [];
+    statusGh.textContent = ""; statusGh.className = "mini";
+    statusLocal.textContent = ""; statusLocal.className = "mini";
+    render();
+  });
+
+  /* ================= ENTRADA DE ARQUIVOS ================= */
+  input.addEventListener("change", () => { adicionar(input.files); input.value = ""; });
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); drop.classList.add("over"); }));
+  ["dragleave", "dragend"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => {
+    e.preventDefault(); e.stopPropagation();
+    drop.classList.remove("over");
+    if (e.dataTransfer && e.dataTransfer.files) adicionar(e.dataTransfer.files);
+  });
+  // soltar fora da área não pode abrir o arquivo no navegador
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("drop", e => e.preventDefault());
+
+  /* ================= TOKEN ================= */
+  try {
+    const salvo = localStorage.getItem(TOKEN_KEY);
+    if (salvo) { tokenInput.value = salvo; lembrar.checked = true; }
+  } catch (e) {}
+  verToken.addEventListener("click", () => {
+    const mostrar = tokenInput.type === "password";
+    tokenInput.type = mostrar ? "text" : "password";
+    verToken.textContent = mostrar ? "🙈" : "👁";
+  });
+
+  function mostrarResultado(tipo, html) {
+    resultado.hidden = false;
+    resultado.className = "card resultado " + tipo;
+    resultado.innerHTML = html;
+    if (tipo === "ok") resultado.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* ================= ENVIAR PRO GITHUB ================= */
+  async function enviarGitHub() {
+    if (estado.enviando) return;
+    const token = tokenInput.value.trim();
+    if (!token) {
+      statusGh.textContent = "Cole o token do GitHub antes de enviar (ou use a opção 2 ao lado).";
+      statusGh.className = "mini err";
+      tokenInput.focus();
+      return;
+    }
+    if (temAnalisando()) {
+      statusGh.textContent = "Espere a análise dos vídeos terminar.";
+      statusGh.className = "mini wait";
+      return;
+    }
+    const pend = estado.itens.filter(i => !concluido(i));
+    if (!pend.length) {
+      statusGh.textContent = "Adicione pelo menos um vídeo .mp4 na fila primeiro.";
+      statusGh.className = "mini err";
+      return;
+    }
+    const grandes = pend.find(i => i.file.size > 95 * 1048576);
+    if (grandes) {
+      statusGh.textContent = `${grandes.file.name} tem ${fmtMB(grandes.file.size)}. O GitHub aceita até 100 MB por arquivo por aqui — comprima o vídeo antes.`;
+      statusGh.className = "mini err";
+      return;
+    }
+
+    estado.enviando = true;
+    try { if (lembrar.checked) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+
+    resultado.hidden = true;
+    statusGh.className = "mini wait";
+    statusGh.textContent = "Conferindo a numeração no repositório…";
+    render();
+
+    try {
+      // 1) confere a numeração atual (evita sobrescrever vídeo que subiu enquanto o painel estava aberto)
+      let base;
+      try { base = await buscarNumeros(token); }
+      catch (e) { if (e.status === 401 || e.status === 403) throw e; base = null; }
+      if (base) { aplicarBase(base); renumerar(); }
+
+      const excedeu = pend.find(i => i.numero > MAX_VIDEOS);
+      if (excedeu) throw new Error(`${excedeu.nome} passaria do limite do site (${MAX_VIDEOS} vídeos de cada tipo). O site só procura até longo-${MAX_VIDEOS}.mp4 / curto-${MAX_VIDEOS}.mp4.`);
+
+      // 2) ponteiro atual do branch
+      statusGh.textContent = "Preparando o commit…";
+      const ref = await gh(`/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`, { token });
+      const headSha = ref.object.sha;
+      const commitPai = await gh(`/repos/${OWNER}/${REPO}/git/commits/${headSha}`, { token });
+
+      // 3) sobe cada arquivo como blob
+      const tree = [];
+      let prontos = 0;
+      for (const item of pend) {
+        item.status = "enviando"; item.etapa = "video"; item.prog = 0; item.msg = "";
+        atualizarLinha(item);
+
+        const b64 = await paraBase64(item.file);
+        const vb = await enviarBlob(b64, token, p => { item.prog = p; atualizarLinha(item); });
+        tree.push({ path: `${item.nome}.mp4`, mode: "100644", type: "blob", sha: vb.sha });
+
+        if (item.capaBlob) {
+          item.etapa = "capa"; item.prog = 0; atualizarLinha(item);
+          const cb64 = await paraBase64(item.capaBlob);
+          const cb = await enviarBlob(cb64, token, p => { item.prog = p; atualizarLinha(item); });
+          tree.push({ path: `${item.nome}.jpg`, mode: "100644", type: "blob", sha: cb.sha });
+        }
+        item.status = "pronto"; item.prog = 0; item.etapa = "video";
+        prontos++;
+        statusGh.textContent = `Arquivos no GitHub: ${prontos} de ${pend.length}…`;
+        atualizarLinha(item);
+      }
+
+      // 4) monta a árvore, o commit e move o branch
+      statusGh.textContent = "Criando o commit…";
+      const novaTree = await gh(`/repos/${OWNER}/${REPO}/git/trees`, {
+        method: "POST", token,
+        body: { base_tree: commitPai.tree.sha, tree }
+      });
+      const nomes = pend.map(i => i.nome).join(", ");
+      const novoCommit = await gh(`/repos/${OWNER}/${REPO}/git/commits`, {
+        method: "POST", token,
+        body: { message: `Vídeos: ${nomes}`, tree: novaTree.sha, parents: [headSha] }
+      });
+      statusGh.textContent = "Publicando no branch…";
+      try {
+        await gh(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, { method: "PATCH", token, body: { sha: novoCommit.sha } });
+      } catch (e) {
+        if (e.status === 422) throw new Error("O repositório mudou enquanto o envio acontecia. Nada foi publicado — clique em enviar de novo.");
+        throw e;
+      }
+
+      pend.forEach(i => { i.status = "enviado"; i.prog = 0; });
+      // atualiza a base: os próximos vídeos continuam a numeração
+      pend.forEach(i => { if (i.tipo === "curto") estado.base.curto = Math.max(estado.base.curto, i.numero + 1); else estado.base.longo = Math.max(estado.base.longo, i.numero + 1); });
+
+      statusGh.textContent = "";
+      statusGh.className = "mini";
+      mostrarResultado("ok",
+        `<strong>Pronto! ${pend.length} vídeo${pend.length > 1 ? "s" : ""} enviado${pend.length > 1 ? "s" : ""} num único commit (${esc(nomes)}).</strong>
+         <p>O GitHub Pages publica sozinho em 1–2 minutos. <a href="https://github.com/${OWNER}/${REPO}/commit/${novoCommit.sha}" target="_blank" rel="noopener">Ver commit ↗</a> · <a href="${SITE}" target="_blank" rel="noopener">Abrir o site ↗</a></p>
+         <p>Já pode adicionar mais vídeos: a numeração continua de onde parou.</p>`);
+
+      // confere a base de novo em segundo plano (sem travar a interface)
+      buscarNumeros(token).then(b => { if (!estado.enviando) { aplicarBase(b); renumerar(); render(); } }).catch(() => {});
+    } catch (e) {
+      pend.forEach(i => {
+        if (i.status === "enviando") { i.status = "erro"; i.msg = e.message || "Erro inesperado."; i.prog = 0; }
+      });
+      statusGh.textContent = "Não deu certo: " + (e.message || "erro inesperado.");
+      statusGh.className = "mini err";
+      mostrarResultado("err", `<strong>Não deu certo:</strong> ${esc(e.message || "erro inesperado.")}<p>Nada foi publicado no site. Corrija o que precisar e clique em <em>Enviar para o GitHub</em> de novo — os arquivos já processados não são perdidos.</p>`);
+    } finally {
+      estado.enviando = false;
+      render();
+    }
+  }
+  enviarGh.addEventListener("click", enviarGitHub);
+  tokenInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!enviarGh.disabled) enviarGitHub(); } });
+
+  /* ================= SALVAR NA PASTA / BAIXAR ================= */
+  const pendentesParaSalvar = () => estado.itens.filter(i => !concluido(i) && i.status !== "analisando");
+
+  async function salvarNaPasta() {
+    if (estado.enviando) return;
+    const pend = pendentesParaSalvar();
+    if (!pend.length) { statusLocal.textContent = "Adicione pelo menos um vídeo .mp4 na fila primeiro."; statusLocal.className = "mini err"; return; }
+    if (!("showDirectoryPicker" in window)) { baixarArquivos(); return; }
+    let dir;
+    try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); }
+    catch (e) { if (e && e.name === "AbortError") return; baixarArquivos(); return; }
+    let ok = 0, capas = 0;
+    for (const item of pend) {
+      try {
+        statusLocal.textContent = `Salvando ${item.nome}.mp4…`;
+        statusLocal.className = "mini wait";
+        const f = await dir.getFileHandle(`${item.nome}.mp4`, { create: true });
+        const w = await f.createWritable();
+        await w.write(item.file);
+        await w.close();
+        if (item.capaBlob) {
+          const f2 = await dir.getFileHandle(`${item.nome}.jpg`, { create: true });
+          const w2 = await f2.createWritable();
+          await w2.write(item.capaBlob);
+          await w2.close();
+          capas++;
+        }
+        item.status = "salvo";
+        ok++;
+        render();
+      } catch (e) {
+        item.status = "erro"; item.msg = "Não consegui salvar na pasta: " + (e.message || "erro");
+        atualizarLinha(item);
+      }
+    }
+    if (ok) {
+      statusLocal.textContent = `${ok} vídeo${ok > 1 ? "s" : ""} salvo${ok > 1 ? "s" : ""}${capas ? ` + ${capas} capa${capas > 1 ? "s" : ""}` : ""} na pasta escolhida.`;
+      statusLocal.className = "mini ok";
+      mostrarResultado("ok", `<strong>Arquivos salvos na pasta escolhida.</strong><p>Agora abra a <a href="${UPLOAD_URL}" target="_blank" rel="noopener">página de upload do GitHub ↗</a>, arraste os arquivos salvos pra lá e clique em <em>Commit changes</em>.</p>`);
+    } else {
+      statusLocal.textContent = "Não consegui salvar nenhum arquivo na pasta.";
+      statusLocal.className = "mini err";
+    }
+  }
+
+  function baixarArquivos() {
+    if (estado.enviando) return;
+    const pend = pendentesParaSalvar();
+    if (!pend.length) { statusLocal.textContent = "Adicione pelo menos um vídeo .mp4 na fila primeiro."; statusLocal.className = "mini err"; return; }
+    const arquivos = [];
+    pend.forEach(i => {
+      arquivos.push([`${i.nome}.mp4`, i.file]);
+      if (i.capaBlob) arquivos.push([`${i.nome}.jpg`, i.capaBlob]);
+    });
+    arquivos.forEach(([nomeLocal, blob], k) => {
+      setTimeout(() => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = nomeLocal;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }, k * 450);
+    });
+    pend.forEach(i => { i.status = "baixado"; });
+    render();
+    statusLocal.textContent = `Baixando ${arquivos.length} arquivo${arquivos.length > 1 ? "s" : ""}… Se o navegador perguntar se pode baixar vários, clique em “Permitir”. Depois é só subir tudo na página de upload do GitHub.`;
+    statusLocal.className = "mini ok";
+  }
+
+  salvarPasta.addEventListener("click", salvarNaPasta);
+  baixar.addEventListener("click", baixarArquivos);
+
+  /* ================= INÍCIO ================= */
+  render();
+  buscarNumeros().then(aplicarBase).catch(() => {
+    mostrarRepoIndisponivel();
+    renumerar();
+    render();
+  });
+})();
+</script>
+</body>
+</html>
