@@ -75,6 +75,7 @@ h3{font:800 1.05rem var(--display);display:flex;align-items:center;gap:.5rem;fle
   background:linear-gradient(140deg,rgba(27,21,42,.85),rgba(15,12,24,.85));transition:border-color .25s,box-shadow .25s}
 .item.enviado,.item.salvo{border-color:rgba(94,230,168,.35)}
 .item.erro{border-color:rgba(255,138,138,.45)}
+.item.comprimindo{border-color:rgba(201,166,255,.38)}
 .thumb{position:relative;width:126px;height:78px;border-radius:11px;overflow:hidden;background:#0b0814;border:1px solid var(--line);flex:none}
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .semcapa{position:absolute;inset:0;display:grid;place-items:center;font-size:.72rem;color:var(--muted);text-align:center;padding:0 .4rem;line-height:1.3}
@@ -162,12 +163,12 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
 <main>
   <section class="card">
     <h1>Adicionar vídeos ao site</h1>
-    <p class="lead">Arraste os arquivos <strong>.mp4</strong> aqui. O painel vê sozinho se o vídeo é <strong>longo</strong> (deitado) ou <strong>curto</strong> (em pé), numera na sequência certa (<code>longo-6</code>, <code>curto-7</code>…), gera a capa em JPG e envia tudo pro GitHub num único commit. <strong>Não precisa mexer no <code>index.html</code>.</strong></p>
+    <p class="lead">Arraste os arquivos <strong>.mp4</strong> aqui. O painel vê sozinho se o vídeo é <strong>longo</strong> (deitado) ou <strong>curto</strong> (em pé), numera na sequência certa (<code>longo-6</code>, <code>curto-7</code>…), gera a capa em JPG, <strong>comprime sozinho os vídeos acima de 95 MB</strong> (aqui no navegador, tentando manter a qualidade) e envia tudo pro GitHub num único commit. <strong>Não precisa mexer no <code>index.html</code>.</strong></p>
 
     <label class="drop" id="drop" for="files">
       <span class="drop-ico" aria-hidden="true">+</span>
       <strong>Arraste os vídeos aqui ou clique para escolher</strong>
-      <small>Pode escolher vários .mp4 de uma vez · MP4 (H.264) · o site mostra até 20 vídeos de cada tipo</small>
+      <small>Pode escolher vários .mp4 de uma vez · MP4 · vídeos acima de 95 MB são comprimidos automaticamente aqui no navegador (pode levar alguns minutos — deixe a aba aberta) · o site mostra até 20 vídeos de cada tipo</small>
     </label>
     <input type="file" id="files" accept="video/mp4,.mp4" multiple hidden>
 
@@ -239,6 +240,18 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   const TOKEN_KEY = "borgez_painel_token";
 
   const CAPA = { longo: { w: 960, h: 540 }, curto: { w: 540, h: 960 } };
+  const LIMITE_ENVIO = 95 * 1048576;          // acima disso o GitHub recusa o arquivo -> comprime antes
+  const META_ENVIO = 90 * 1048576;            // tamanho alvo depois de comprimir (folga pro limite de 100 MB do GitHub)
+  const FFMPEG_BASES = [
+    { main: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js",
+      worker: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
+      core: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js",
+      wasm: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm" },
+    { main: "https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js",
+      worker: "https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
+      core: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.js",
+      wasm: "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/ffmpeg-core.wasm" }
+  ];
 
   const $ = id => document.getElementById(id);
   const drop = $("drop"), input = $("files"), fila = $("fila"), filaCard = $("filaCard"), filaResumo = $("filaResumo"),
@@ -251,8 +264,12 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     baseConfirmada: false,
     itens: [],
     enviando: false,
+    comprimindo: false,
     seq: 0
   };
+
+  const filaCompressao = [];
+  let ffmpeg = null, ffmpegCarregando = null, aoProgresso = null, aoLog = [];
 
   /* ================= UTILIDADES ================= */
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -401,6 +418,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     item.status = "pronto";
     renumerar();
     render();
+    if (item.file.size > LIMITE_ENVIO) enfileirarCompressao(item);
   }
 
   /* ================= FILA ================= */
@@ -422,7 +440,8 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
       if (!/\.mp4$/i.test(f.name)) { ignorados.push(f.name); continue; }
       const item = {
         id: ++estado.seq, file: f, nome: "", tipo: "longo", numero: 0, w: 0, h: 0, dur: 0,
-        capaBlob: null, capaUrl: "", aviso: "", status: "analisando", etapa: "video", prog: 0, msg: ""
+        capaBlob: null, capaUrl: "", aviso: "", status: "analisando", etapa: "video", prog: 0, msg: "",
+        tamanhoOriginal: 0, comprimido: false, nota: "", tentativa: 0
       };
       estado.itens.push(item);
       novos.push(item);
@@ -438,6 +457,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     if (estado.enviando) return;
     const i = estado.itens.findIndex(x => x.id === id);
     if (i < 0) return;
+    if (estado.itens[i].status === "comprimindo") return;
     const [it] = estado.itens.splice(i, 1);
     if (it.capaUrl) URL.revokeObjectURL(it.capaUrl);
     renumerar();
@@ -447,11 +467,21 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   const concluido = i => ["enviado", "salvo", "baixado"].includes(i.status);
   const temPendentes = () => estado.itens.some(i => !concluido(i));
   const temAnalisando = () => estado.itens.some(i => i.status === "analisando");
+  const temComprimindo = () => estado.itens.some(i => i.status === "comprimindo");
+  const emAndamento = () => temAnalisando() || temComprimindo();
 
   function textoStatus(i) {
     switch (i.status) {
       case "analisando": return "Analisando o vídeo e gerando a capa…";
-      case "pronto": return i.aviso || "Pronto para enviar";
+      case "comprimindo": {
+        if (i.etapa === "carregar") return "Preparando o compressor (só na primeira vez)…";
+        const pct = Math.round((i.prog || 0) * 100);
+        const base = i.tentativa > 1
+          ? `Comprimindo de novo para caber (tentativa ${i.tentativa})… ${pct}%`
+          : `Comprimindo vídeo… ${pct}% (${fmtMB(i.tamanhoOriginal || i.file.size)} → até ${fmtMB(META_ENVIO)})`;
+        return i.prog >= 0.99 ? base + " — finalizando…" : base;
+      }
+      case "pronto": return [i.nota, i.aviso || "Pronto para enviar"].filter(Boolean).join(" · ");
       case "enviando":
         if (i.etapa === "capa") return `Enviando capa ${i.nome}.jpg… ${Math.round((i.prog || 0) * 100)}%`;
         return i.prog >= 0.995 ? `Enviando vídeo ${i.nome}.mp4… aguardando o GitHub` : `Enviando vídeo ${i.nome}.mp4… ${Math.round((i.prog || 0) * 100)}%`;
@@ -464,21 +494,24 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   }
   function classeStatus(i) {
     if (i.status === "pronto") return i.aviso ? "warn" : "ok";
-    if (i.status === "analisando" || i.status === "enviando") return "wait";
+    if (i.status === "analisando" || i.status === "enviando" || i.status === "comprimindo") return "wait";
     if (concluido(i)) return "ok";
     if (i.status === "erro") return "err";
     return "";
   }
   function barraPct(i) {
     const p = Math.max(0, Math.min(1, i.prog || 0));
+    if (i.status === "comprimindo") return p * 100;
     return i.etapa === "capa" ? 92 + p * 8 : p * 92;
   }
 
   function htmlItem(i) {
     const thumb = i.capaUrl ? `<img src="${i.capaUrl}" alt="Capa de ${esc(i.nome)}">` : `<span class="semcapa">${i.status === "analisando" ? "gerando capa…" : "sem capa"}</span>`;
-    const det = [i.w ? `${i.w}×${i.h}` : "", i.dur ? fmtDur(i.dur) : "", fmtMB(i.file.size)].filter(Boolean).join(" · ");
+    const tamanho = i.comprimido ? `${fmtMB(i.tamanhoOriginal)} → ${fmtMB(i.file.size)}` : fmtMB(i.file.size);
+    const det = [i.w ? `${i.w}×${i.h}` : "", i.dur ? fmtDur(i.dur) : "", tamanho].filter(Boolean).join(" · ");
     const fora = i.numero > MAX_VIDEOS;
-    const podeRemover = !estado.enviando && i.status !== "enviado";
+    const podeRemover = !estado.enviando && i.status !== "enviado" && i.status !== "comprimindo";
+    const barraVisivel = i.status === "enviando" || i.status === "comprimindo";
     return `<div class="item ${i.status}" data-id="${i.id}">
       <div class="thumb">${thumb}</div>
       <div class="info">
@@ -489,7 +522,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
           ${fora ? `<span class="limite">passa do limite de ${MAX_VIDEOS} vídeos do site</span>` : ""}
         </div>
         <div class="st ${classeStatus(i)}">${esc(textoStatus(i))}</div>
-        <div class="barra"${i.status === "enviando" ? "" : " hidden"}><i style="width:${barraPct(i)}%"></i></div>
+        <div class="barra"${barraVisivel ? "" : " hidden"}><i style="width:${barraPct(i)}%"></i></div>
       </div>
       <button class="remover" type="button" data-remover="${i.id}" aria-label="Remover ${esc(i.file.name)}" title="Remover da fila" ${podeRemover ? "" : "disabled"}>×</button>
     </div>`;
@@ -502,7 +535,10 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     st.textContent = textoStatus(i);
     st.className = "st " + classeStatus(i);
     const barra = el.querySelector(".barra");
-    if (barra) { barra.hidden = i.status !== "enviando"; barra.firstElementChild.style.width = barraPct(i) + "%"; }
+    if (barra) {
+      barra.hidden = i.status !== "enviando" && i.status !== "comprimindo";
+      barra.firstElementChild.style.width = barraPct(i) + "%";
+    }
     el.className = "item " + i.status;
   }
 
@@ -514,13 +550,16 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     const nomes = t => pend.filter(i => i.tipo === t).sort((a, b) => a.numero - b.numero).map(i => i.nome).join(", ");
     const partes = [nomes("longo"), nomes("curto")].filter(Boolean);
     filaResumo.textContent = partes.length ? "→ " + partes.join(" · ") : "";
-    limpar.hidden = !itens.length || estado.enviando;
+    limpar.hidden = !itens.length || estado.enviando || temComprimindo();
 
-    const bloqueado = estado.enviando || temAnalisando() || !temPendentes();
+    const bloqueado = estado.enviando || emAndamento() || !temPendentes();
     enviarGh.disabled = bloqueado;
     salvarPasta.disabled = bloqueado;
     baixar.disabled = bloqueado;
-    enviarGh.textContent = estado.enviando ? "Enviando…" : temAnalisando() ? "Analisando vídeos…" : "Enviar para o GitHub";
+    enviarGh.textContent = estado.enviando ? "Enviando…"
+      : temComprimindo() ? "Comprimindo vídeos…"
+      : temAnalisando() ? "Analisando vídeos…"
+      : "Enviar para o GitHub";
   }
 
   fila.addEventListener("click", e => {
@@ -528,7 +567,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     if (b) remover(Number(b.dataset.remover));
   });
   limpar.addEventListener("click", () => {
-    if (estado.enviando) return;
+    if (estado.enviando || temComprimindo()) return;
     estado.itens.forEach(i => { if (i.capaUrl) URL.revokeObjectURL(i.capaUrl); });
     estado.itens = [];
     statusGh.textContent = ""; statusGh.className = "mini";
@@ -548,6 +587,198 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   // soltar fora da área não pode abrir o arquivo no navegador
   window.addEventListener("dragover", e => e.preventDefault());
   window.addEventListener("drop", e => e.preventDefault());
+
+  /* ================= COMPRESSÃO AUTOMÁTICA (ffmpeg.wasm) ================= */
+  function carregarScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src; s.async = true;
+      s.onload = () => res();
+      s.onerror = () => { s.remove(); rej(new Error("falha ao carregar " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function carregarFfmpeg() {
+    if (ffmpeg && ffmpeg.loaded) return ffmpeg;
+    if (ffmpegCarregando) return ffmpegCarregando;
+    ffmpegCarregando = (async () => {
+      let ultimoErro = null;
+      for (const base of FFMPEG_BASES) {
+        let classWorkerURL = "", ff = null;
+        try {
+          if (!window.FFmpegWASM) await carregarScript(base.main);
+          if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) throw new Error("biblioteca do compressor não carregou");
+          const wtxt = await fetch(base.worker).then(r => { if (!r.ok) throw new Error("worker HTTP " + r.status); return r.text(); });
+          classWorkerURL = URL.createObjectURL(new Blob([wtxt], { type: "text/javascript" }));
+          ff = new window.FFmpegWASM.FFmpeg();
+          ff.on("log", e => { if (aoLog.length > 160) aoLog.shift(); aoLog.push(e.message); });
+          ff.on("progress", e => { if (aoProgresso) aoProgresso(e); });
+          await ff.load({ classWorkerURL, coreURL: base.core, wasmURL: base.wasm });
+          URL.revokeObjectURL(classWorkerURL);
+          return ff;
+        } catch (e) {
+          ultimoErro = e;
+          if (classWorkerURL) URL.revokeObjectURL(classWorkerURL);
+          if (ff) { try { ff.terminate(); } catch (e2) {} }
+        }
+      }
+      throw new Error("Não consegui carregar o compressor no navegador" + (ultimoErro && ultimoErro.message ? " (" + ultimoErro.message + ")" : "") + ". Confira sua internet e tente de novo.");
+    })();
+    try {
+      ffmpeg = await ffmpegCarregando;
+      return ffmpeg;
+    } finally {
+      ffmpegCarregando = null;
+    }
+  }
+
+  function enfileirarCompressao(item) {
+    item.tamanhoOriginal = item.file.size;
+    item.status = "comprimindo";
+    item.etapa = "carregar";
+    item.prog = 0;
+    item.tentativa = 0;
+    item.msg = "";
+    item.nota = "";
+    filaCompressao.push(item);
+    atualizarLinha(item);
+    render();
+    bombearCompressao();
+  }
+
+  async function comprimirParaFila(item) {
+    item.status = "comprimindo";
+    item.etapa = "carregar";
+    item.prog = 0;
+    item.tentativa = 0;
+    item.msg = "";
+    item.nota = "";
+    if (!item.tamanhoOriginal) item.tamanhoOriginal = item.file.size;
+    atualizarLinha(item);
+    render();
+    try {
+      await comprimir(item);
+      item.status = "pronto";
+      item.etapa = "video";
+      item.prog = 0;
+      item.msg = "";
+      return true;
+    } catch (e) {
+      item.status = "erro";
+      item.prog = 0;
+      item.msg = "Não consegui comprimir automaticamente (" + (e.message || "erro") + "). O arquivo tem " +
+        fmtMB(item.tamanhoOriginal || item.file.size) + " e passa do limite de 95 MB do GitHub. Tente de novo ou comprima em outro programa.";
+      if (ffmpeg) { try { ffmpeg.terminate(); } catch (e2) {} ffmpeg = null; }
+      return false;
+    } finally {
+      atualizarLinha(item);
+      render();
+    }
+  }
+
+  async function bombearCompressao() {
+    if (estado.comprimindo) return;
+    estado.comprimindo = true;
+    render();
+    try {
+      while (filaCompressao.length) {
+        const item = filaCompressao.shift();
+        if (!estado.itens.includes(item) || item.status !== "comprimindo") continue;
+        await comprimirParaFila(item);
+      }
+    } finally {
+      estado.comprimindo = false;
+      render();
+    }
+  }
+
+  async function comprimir(item) {
+    const dur = item.dur > 0 ? item.dur : 0;
+    if (!dur) throw new Error("não consegui descobrir a duração do vídeo");
+    const ff = await carregarFfmpeg();
+    const original = item.file;
+    const entrada = "entrada.mp4", saida = "saida.mp4";
+    const bytes = new Uint8Array(await original.arrayBuffer());
+    await ff.writeFile(entrada, bytes);
+    item.etapa = "codificar";
+    let alvo = META_ENVIO;
+    let plano = null;
+    let resultado = null;
+    let ultimoTamanho = 0;
+    try {
+      for (let tentativa = 1; tentativa <= 4; tentativa++) {
+        item.tentativa = tentativa;
+        item.prog = 0;
+        atualizarLinha(item);
+
+        const totalKbps = (alvo * 8 * 0.955) / dur / 1000;
+        const audioKbps = totalKbps > 400 ? 128 : totalKbps > 240 ? 96 : 64;
+        const videoKbps = Math.floor(totalKbps - audioKbps);
+        if (videoKbps < 80) throw new Error("o vídeo é longo demais para caber em 90 MB com qualidade mínima");
+
+        if (tentativa === 1 && item.w && item.h) {
+          // se o bitrate disponível for baixo demais para a resolução, reduz um pouco a resolução
+          const bpp = (videoKbps * 1000) / (item.w * item.h * 30);
+          if (bpp < 0.05) {
+            const fator = Math.sqrt(bpp / 0.065);
+            if (fator < 0.9) {
+              const nw = Math.max(2, Math.round(item.w * fator / 2) * 2);
+              const nh = Math.max(2, Math.round(item.h * fator / 2) * 2);
+              plano = `${nw}:${nh}`;
+            }
+          }
+        }
+
+        const cmd = ["-y", "-i", entrada];
+        if (plano) cmd.push("-vf", `scale=${plano}:flags=lanczos,setsar=1`);
+        cmd.push(
+          "-c:v", "libx264", "-preset", videoKbps >= 6000 ? "superfast" : "veryfast",
+          "-crf", videoKbps >= 6000 ? "20" : "21",
+          "-maxrate", videoKbps + "k", "-bufsize", (videoKbps * 2) + "k",
+          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", audioKbps + "k",
+          "-movflags", "+faststart", saida
+        );
+
+        aoLog = [];
+        let ultimaAtualizacao = 0;
+        aoProgresso = e => {
+          const t = e.time > 0 ? (e.time / 1e6) / dur : (e.progress || 0);
+          const p = Math.max(0, Math.min(0.995, t));
+          if (p < item.prog) return;
+          item.prog = p;
+          const agora = performance.now();
+          if (agora - ultimaAtualizacao > 250 || p > 0.99) { ultimaAtualizacao = agora; atualizarLinha(item); }
+        };
+        const code = await ff.exec(cmd);
+        aoProgresso = null;
+        if (code !== 0) {
+          const dica = aoLog.slice(-5).join(" ").replace(/\s+/g, " ").trim();
+          throw new Error("o compressor retornou código " + code + (dica ? " — " + dica.slice(0, 200) : ""));
+        }
+        const dados = await ff.readFile(saida);
+        const out = dados instanceof Uint8Array ? dados : new Uint8Array(dados);
+        ultimoTamanho = out.byteLength;
+        await ff.deleteFile(saida).catch(() => {});
+        if (ultimoTamanho <= META_ENVIO) { resultado = out; break; }
+        // passou do alvo: reduz o bitrate proporcionalmente e tenta de novo
+        alvo = Math.floor(alvo * (META_ENVIO / ultimoTamanho) * 0.94);
+        item.prog = 0;
+        atualizarLinha(item);
+      }
+      if (!resultado) throw new Error("mesmo depois de 4 tentativas o arquivo ficou com " + fmtMB(ultimoTamanho));
+      const novo = new File([resultado], original.name, { type: "video/mp4", lastModified: Date.now() });
+      item.tamanhoOriginal = original.size;
+      item.file = novo;
+      item.comprimido = true;
+      item.nota = `Comprimido: ${fmtMB(item.tamanhoOriginal)} → ${fmtMB(novo.size)}`;
+      item.prog = 1;
+    } finally {
+      aoProgresso = null;
+      await ff.deleteFile(entrada).catch(() => {});
+      await ff.deleteFile(saida).catch(() => {});
+    }
+  }
 
   /* ================= TOKEN ================= */
   try {
@@ -577,8 +808,8 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
       tokenInput.focus();
       return;
     }
-    if (temAnalisando()) {
-      statusGh.textContent = "Espere a análise dos vídeos terminar.";
+    if (emAndamento()) {
+      statusGh.textContent = "Espere a análise/compressão dos vídeos terminar.";
       statusGh.className = "mini wait";
       return;
     }
@@ -588,9 +819,15 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
       statusGh.className = "mini err";
       return;
     }
-    const grandes = pend.find(i => i.file.size > 95 * 1048576);
+    // se algum vídeo grande não conseguiu ser comprimido antes, tenta de novo agora antes de enviar
+    for (const item of pend.filter(i => i.file.size > LIMITE_ENVIO)) {
+      statusGh.textContent = `Comprimindo ${item.file.name} antes de enviar…`;
+      statusGh.className = "mini wait";
+      await comprimirParaFila(item);
+    }
+    const grandes = pend.find(i => i.file.size > LIMITE_ENVIO);
     if (grandes) {
-      statusGh.textContent = `${grandes.file.name} tem ${fmtMB(grandes.file.size)}. O GitHub aceita até 100 MB por arquivo por aqui — comprima o vídeo antes.`;
+      statusGh.textContent = `${grandes.file.name} tem ${fmtMB(grandes.file.size)} e passa do limite de 95 MB do GitHub. A compressão automática não deu certo — confira o aviso no item da fila e tente de novo.`;
       statusGh.className = "mini err";
       return;
     }
@@ -690,10 +927,10 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   tokenInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!enviarGh.disabled) enviarGitHub(); } });
 
   /* ================= SALVAR NA PASTA / BAIXAR ================= */
-  const pendentesParaSalvar = () => estado.itens.filter(i => !concluido(i) && i.status !== "analisando");
+  const pendentesParaSalvar = () => estado.itens.filter(i => !concluido(i) && i.status !== "analisando" && i.status !== "comprimindo");
 
   async function salvarNaPasta() {
-    if (estado.enviando) return;
+    if (estado.enviando || estado.comprimindo) return;
     const pend = pendentesParaSalvar();
     if (!pend.length) { statusLocal.textContent = "Adicione pelo menos um vídeo .mp4 na fila primeiro."; statusLocal.className = "mini err"; return; }
     if (!("showDirectoryPicker" in window)) { baixarArquivos(); return; }
@@ -735,7 +972,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   }
 
   function baixarArquivos() {
-    if (estado.enviando) return;
+    if (estado.enviando || estado.comprimindo) return;
     const pend = pendentesParaSalvar();
     if (!pend.length) { statusLocal.textContent = "Adicione pelo menos um vídeo .mp4 na fila primeiro."; statusLocal.className = "mini err"; return; }
     const arquivos = [];
