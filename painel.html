@@ -122,6 +122,7 @@ h3{font:800 1.05rem var(--display);display:flex;align-items:center;gap:.5rem;fle
 .btn.ghost{background:rgba(19,16,29,.7);color:var(--text);border:1px solid var(--line2);box-shadow:none;font-weight:600;font-family:var(--body);font-size:.9rem}
 .btn.ghost:hover{border-color:var(--accent);color:var(--accent2);transform:translateY(-2px)}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none;box-shadow:none}
+.btn[hidden]{display:none!important}
 .botoes{display:flex;gap:.6rem;flex-wrap:wrap}
 .mini{font-size:.82rem;color:var(--muted)}
 .mini.ok{color:var(--ok)} .mini.err{color:var(--err)} .mini.wait{color:var(--accent2)}
@@ -136,6 +137,26 @@ h3{font:800 1.05rem var(--display);display:flex;align-items:center;gap:.5rem;fle
 .resultado[hidden]{display:none}
 .resultado p{color:var(--muted);font-size:.92rem;margin-top:.25rem}
 .resultado a{font-weight:600}
+/* gerenciar vídeos do site */
+.gerenciar-grupo{margin-top:1.1rem}
+.gerenciar-grupo:first-child{margin-top:.4rem}
+.gerenciar-grupo h3 .gsub{font:600 .8rem var(--body);color:var(--muted);letter-spacing:0}
+.gitem{display:flex;align-items:center;gap:.55rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:12px;background:rgba(7,5,12,.42);margin-top:.5rem}
+.gitem.excluido{opacity:.5}
+.gitem .gthumb{position:relative;width:84px;height:50px;border-radius:8px;overflow:hidden;background:#0b0814;border:1px solid var(--line);flex:none}
+.gitem .gthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ginfo{flex:1;min-width:0;font-size:.86rem}
+.ginfo code{color:#fff;background:rgba(143,61,255,.20);border-color:rgba(201,166,255,.30)}
+.gitem.excluido .ginfo code{text-decoration:line-through}
+.gsub{font-size:.78rem;color:var(--muted)}
+.ginfo .limite{color:var(--warn);font-size:.78rem;font-weight:600}
+.gbtn{all:unset;cursor:pointer;box-sizing:border-box;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);color:var(--accent2);font-size:1rem;line-height:1;flex:none;transition:border-color .2s,color .2s,background .2s}
+.gbtn:hover:not(:disabled){border-color:var(--accent);color:#fff}
+.gbtn:disabled{opacity:.3;cursor:default}
+.gbtn.excluir{color:var(--err);border-color:rgba(255,138,138,.4);font-size:.78rem;font-weight:700;width:auto;border-radius:999px;padding:0 .7rem}
+.gbtn.excluir:hover:not(:disabled){border-color:var(--err);color:#fff;background:rgba(255,138,138,.14)}
+.gbtn.excluir.confirmar{background:rgba(255,138,138,.22);color:#fff;border-color:var(--err)}
+@media (max-width:580px){.gitem .gthumb{width:64px;height:42px}}
 footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--muted);font-size:.8rem}
 @media (max-width:760px){
   .envio-grid{grid-template-columns:1fr}
@@ -182,6 +203,21 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
       <button class="link" id="limpar" type="button">Limpar fila</button>
     </div>
     <div id="fila" class="fila"></div>
+  </section>
+
+  <section class="card" id="gerenciarCard">
+    <div class="fila-head">
+      <h2>Vídeos no site <span id="gerenciarResumo"></span></h2>
+      <button class="link" id="atualizarLista" type="button">Atualizar lista</button>
+    </div>
+    <p class="mini">Reordene pelas setas ou exclua vídeos que já estão no portfólio. Nada muda no GitHub até você clicar em <strong>Aplicar alterações</strong> — aí vai tudo num commit só. Reordenar apenas troca os números dos arquivos (os vídeos e capas são os mesmos, sem re-upload). Pra aplicar, precisa do token do passo 1 aqui embaixo.</p>
+    <div id="listaGerenciar"><p class="mini">Consultando o repositório…</p></div>
+    <div class="botoes" style="margin-top:.9rem">
+      <button type="button" id="aplicarOrdem" class="btn" disabled>Aplicar alterações</button>
+      <button type="button" id="desfazerOrdem" class="btn ghost" hidden>Desfazer</button>
+    </div>
+    <p class="mini" id="statusGerenciar" role="status" aria-live="polite"></p>
+    <p class="mini">Excluir remove o vídeo e a capa do repositório num commit só (dá pra recuperar pelo histórico do GitHub, mas não pelo painel).</p>
   </section>
 
   <section class="card">
@@ -258,7 +294,9 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   const drop = $("drop"), input = $("files"), fila = $("fila"), filaCard = $("filaCard"), filaResumo = $("filaResumo"),
         limpar = $("limpar"), tokenInput = $("token"), verToken = $("verToken"), lembrar = $("lembrar"),
         enviarGh = $("enviarGh"), statusGh = $("statusGh"), salvarPasta = $("salvarPasta"), baixar = $("baixar"),
-        statusLocal = $("statusLocal"), resultado = $("resultado"), repoLine = $("repoLine");
+        statusLocal = $("statusLocal"), resultado = $("resultado"), repoLine = $("repoLine"),
+        listaGerenciar = $("listaGerenciar"), gerenciarResumo = $("gerenciarResumo"), aplicarOrdem = $("aplicarOrdem"),
+        desfazerOrdem = $("desfazerOrdem"), statusGerenciar = $("statusGerenciar"), atualizarLista = $("atualizarLista");
 
   const estado = {
     base: { curto: 7, longo: 6 },   // próximo número livre; confirmado ao consultar o repositório
@@ -1026,10 +1064,217 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   salvarPasta.addEventListener("click", salvarNaPasta);
   baixar.addEventListener("click", baixarArquivos);
 
+  /* ================= GERENCIAR VÍDEOS DO SITE (reordenar / excluir) ================= */
+  const gerencia = { itens: [], ordem: { longo: [], curto: [] }, excluidos: new Set(), carregado: false, aplicando: false };
+  const RAW = n => `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${n}`;
+
+  async function listarVideos(token) {
+    const j = await gh(`/repos/${OWNER}/${REPO}/git/trees/${BRANCH}`, { token });
+    const mapa = new Map();
+    const max = { curto: 0, longo: 0 };
+    for (const e of j.tree || []) {
+      const m = /^(curto|longo)-(\d+)\.(mp4|jpg)$/i.exec(e.path || "");
+      if (!m) continue;
+      const tipo = m[1].toLowerCase(), numero = Number(m[2]), ext = m[3].toLowerCase();
+      max[tipo] = Math.max(max[tipo], numero);
+      const nome = `${tipo}-${numero}`;
+      if (!mapa.has(nome)) mapa.set(nome, { tipo, numero, nome, mp4Sha: "", jpgSha: "", mp4Size: 0, jpgSize: 0 });
+      const it = mapa.get(nome);
+      if (ext === "mp4") { it.mp4Sha = e.sha; it.mp4Size = e.size || 0; }
+      else { it.jpgSha = e.sha; it.jpgSize = e.size || 0; }
+    }
+    const itens = [...mapa.values()].filter(i => i.mp4Sha).sort((a, b) => a.tipo === b.tipo ? a.numero - b.numero : (a.tipo === "longo" ? -1 : 1));
+    return { itens, proximos: { curto: max.curto + 1, longo: max.longo + 1 } };
+  }
+
+  function montarGerencia(itens) {
+    gerencia.itens = itens;
+    gerencia.ordem = { longo: itens.filter(i => i.tipo === "longo"), curto: itens.filter(i => i.tipo === "curto") };
+    gerencia.excluidos = new Set();
+    gerencia.carregado = true;
+    renderGerencia();
+  }
+  function mostrarGerenciaErro() {
+    gerencia.carregado = false;
+    listaGerenciar.innerHTML = `<p class="mini err">Não consegui ler os vídeos do repositório agora (limite de consultas do GitHub). Clique em <strong>Atualizar lista</strong> pra tentar de novo.</p>`;
+    renderGerencia();
+  }
+  const posicaoFinal = tipo => {
+    const m = new Map();
+    gerencia.ordem[tipo].filter(i => !gerencia.excluidos.has(i.nome)).forEach((it, idx) => m.set(it.nome, idx + 1));
+    return m;
+  };
+  function gerenciaSuja() {
+    if (gerencia.excluidos.size) return true;
+    for (const tipo of ["longo", "curto"]) {
+      const m = posicaoFinal(tipo);
+      for (const it of gerencia.ordem[tipo]) if (m.get(it.nome) !== it.numero) return true;
+    }
+    return false;
+  }
+  function htmlGerenciaItem(it, idx, pos) {
+    const exc = gerencia.excluidos.has(it.nome);
+    const total = gerencia.ordem[it.tipo].length;
+    const thumb = it.jpgSha ? `<img src="${RAW(it.nome)}.jpg" alt="" loading="lazy">` : `<span class="semcapa">sem capa</span>`;
+    const vaiVirar = !exc && pos && pos !== it.numero ? ` <span class="limite">→ vira ${it.tipo}-${pos}</span>` : "";
+    return `<div class="gitem${exc ? " excluido" : ""}">
+      <div class="gthumb">${thumb}</div>
+      <div class="ginfo"><code>${it.nome}.mp4</code>${it.jpgSha ? ` <span class="gsub">+ capa</span>` : ""}${it.mp4Size ? ` <span class="gsub">${fmtMB(it.mp4Size)}</span>` : ""}${vaiVirar}${exc ? ` <span class="limite">será excluído</span>` : ""}</div>
+      <button type="button" class="gbtn" data-acao="cima" data-nome="${it.nome}" aria-label="Mover ${it.nome} pra cima" title="Mover pra cima" ${idx === 0 || exc ? "disabled" : ""}>↑</button>
+      <button type="button" class="gbtn" data-acao="baixo" data-nome="${it.nome}" aria-label="Mover ${it.nome} pra baixo" title="Mover pra baixo" ${idx >= total - 1 || exc ? "disabled" : ""}>↓</button>
+      <button type="button" class="gbtn excluir" data-acao="excluir" data-nome="${it.nome}" aria-label="${exc ? "Desfazer exclusão de " + it.nome : "Excluir " + it.nome}" title="${exc ? "Desfazer exclusão" : "Excluir do site"}">${exc ? "↩ Desfazer" : "Excluir"}</button>
+    </div>`;
+  }
+  function renderGerencia() {
+    if (gerencia.carregado) {
+      const partes = [];
+      for (const tipo of ["longo", "curto"]) {
+        const total = gerencia.ordem[tipo].length;
+        const excN = gerencia.ordem[tipo].filter(i => gerencia.excluidos.has(i.nome)).length;
+        if (total) partes.push(`${total - excN} ${tipo}${total - excN === 1 ? "" : "s"}${excN ? ` (${excN} p/ excluir)` : ""}`);
+      }
+      gerenciarResumo.textContent = partes.length ? "· " + partes.join(" · ") : "";
+      let html = "";
+      for (const tipo of ["longo", "curto"]) {
+        if (!gerencia.ordem[tipo].length) continue;
+        const pos = posicaoFinal(tipo);
+        html += `<div class="gerenciar-grupo"><h3>${tipo === "longo" ? "Longos" : "Curtos"} <span class="gsub">${gerencia.ordem[tipo].length} no site</span></h3>` +
+          gerencia.ordem[tipo].map((it, idx) => htmlGerenciaItem(it, idx, pos.get(it.nome))).join("") + `</div>`;
+      }
+      listaGerenciar.innerHTML = html || `<p class="mini">Nenhum vídeo no site ainda.</p>`;
+    }
+    const suja = gerencia.carregado && gerenciaSuja();
+    aplicarOrdem.disabled = !suja || gerencia.aplicando || estado.enviando;
+    desfazerOrdem.hidden = !suja;
+    atualizarLista.disabled = gerencia.aplicando || estado.enviando;
+  }
+  listaGerenciar.addEventListener("click", e => {
+    const b = e.target.closest("[data-acao]");
+    if (!b || b.disabled || gerencia.aplicando || estado.enviando) return;
+    const nome = b.dataset.nome, acao = b.dataset.acao;
+    const it = gerencia.itens.find(i => i.nome === nome);
+    if (!it) return;
+    const arr = gerencia.ordem[it.tipo];
+    const idx = arr.findIndex(i => i.nome === nome);
+    if (idx < 0) return;
+    if (acao === "cima" && idx > 0) { const t = arr[idx - 1]; arr[idx - 1] = arr[idx]; arr[idx] = t; }
+    else if (acao === "baixo" && idx < arr.length - 1) { const t = arr[idx + 1]; arr[idx + 1] = arr[idx]; arr[idx] = t; }
+    else if (acao === "excluir") {
+      if (gerencia.excluidos.has(nome)) gerencia.excluidos.delete(nome);
+      else if (b.classList.contains("confirmar")) gerencia.excluidos.add(nome);
+      else { b.classList.add("confirmar"); b.textContent = "Confirmar?"; setTimeout(() => renderGerencia(), 3000); return; }
+    } else return;
+    renderGerencia();
+  });
+  desfazerOrdem.addEventListener("click", () => {
+    if (gerencia.aplicando) return;
+    gerencia.ordem = { longo: gerencia.itens.filter(i => i.tipo === "longo"), curto: gerencia.itens.filter(i => i.tipo === "curto") };
+    gerencia.excluidos = new Set();
+    statusGerenciar.textContent = ""; statusGerenciar.className = "mini";
+    renderGerencia();
+  });
+  async function carregarGerencia() {
+    if (gerencia.aplicando) return;
+    listaGerenciar.innerHTML = `<p class="mini wait">Consultando o repositório…</p>`;
+    statusGerenciar.textContent = ""; statusGerenciar.className = "mini";
+    try {
+      const { itens, proximos } = await listarVideos(tokenInput.value.trim() || undefined);
+      aplicarBase(proximos);
+      renumerar();
+      render();
+      montarGerencia(itens);
+    } catch (e) {
+      statusGerenciar.textContent = "Não consegui atualizar a lista: " + (e.message || "erro");
+      statusGerenciar.className = "mini err";
+      mostrarGerenciaErro();
+    }
+  }
+  atualizarLista.addEventListener("click", carregarGerencia);
+
+  async function aplicarGerencia() {
+    if (gerencia.aplicando || estado.enviando) return;
+    const token = tokenInput.value.trim();
+    if (!token) {
+      statusGerenciar.textContent = "Cole o token do GitHub (seção Enviar, passo 1) pra aplicar — é ele que faz a alteração no repositório.";
+      statusGerenciar.className = "mini err";
+      tokenInput.focus();
+      return;
+    }
+    if (!gerencia.carregado || !gerenciaSuja()) return;
+    gerencia.aplicando = true;
+    renderGerencia();
+    try { if (lembrar.checked) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    statusGerenciar.textContent = "Conferindo os arquivos atuais no repositório…";
+    statusGerenciar.className = "mini wait";
+    try {
+      const { itens: atuais } = await listarVideos(token);
+      const porNome = new Map(atuais.map(i => [i.nome, i]));
+      const mudaram = atuais.length !== gerencia.itens.length || atuais.some(i => !gerencia.itens.some(x => x.nome === i.nome && x.mp4Sha === i.mp4Sha));
+      if (mudaram) throw new Error("A lista de vídeos mudou no repositório desde que esta seção foi carregada. Clique em “Atualizar lista”, confira de novo e aplique.");
+
+      // deletes primeiro, adds depois: assim trocas (1→2, 2→1) não se apagam no mesmo commit
+      const deletes = [], adds = [], detalhes = [];
+      const apagar = (nome, atual) => {
+        deletes.push({ path: `${nome}.mp4`, mode: "100644", type: "blob", sha: null });
+        if (atual.jpgSha) deletes.push({ path: `${nome}.jpg`, mode: "100644", type: "blob", sha: null });
+      };
+      for (const tipo of ["longo", "curto"]) {
+        gerencia.ordem[tipo].filter(i => gerencia.excluidos.has(i.nome)).forEach(it => {
+          apagar(it.nome, porNome.get(it.nome));
+          detalhes.push(`exclui ${it.nome}`);
+        });
+        gerencia.ordem[tipo].filter(i => !gerencia.excluidos.has(i.nome)).forEach((it, idx) => {
+          const novo = idx + 1;
+          if (novo === it.numero) return;
+          const atual = porNome.get(it.nome);
+          const novoNome = `${tipo}-${novo}`;
+          adds.push({ path: `${novoNome}.mp4`, mode: "100644", type: "blob", sha: atual.mp4Sha });
+          if (atual.jpgSha) adds.push({ path: `${novoNome}.jpg`, mode: "100644", type: "blob", sha: atual.jpgSha });
+          apagar(it.nome, atual);
+          detalhes.push(`${it.nome} → ${novoNome}`);
+        });
+      }
+      const tree = deletes.concat(adds);
+      if (!tree.length) throw new Error("Nada pra aplicar.");
+
+      statusGerenciar.textContent = "Preparando a alteração…";
+      const ref = await gh(`/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`, { token });
+      const headSha = ref.object.sha;
+      const commitPai = await gh(`/repos/${OWNER}/${REPO}/git/commits/${headSha}`, { token });
+      statusGerenciar.textContent = "Criando o commit (renomear/excluir)…";
+      const novaTree = await gh(`/repos/${OWNER}/${REPO}/git/trees`, { method: "POST", token, body: { base_tree: commitPai.tree.sha, tree } });
+      const msg = `Vídeos no site: ${detalhes.slice(0, 6).join("; ")}${detalhes.length > 6 ? `… (+${detalhes.length - 6})` : ""}`;
+      const novoCommit = await gh(`/repos/${OWNER}/${REPO}/git/commits`, { method: "POST", token, body: { message: msg, tree: novaTree.sha, parents: [headSha] } });
+      statusGerenciar.textContent = "Publicando no branch…";
+      try {
+        await gh(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, { method: "PATCH", token, body: { sha: novoCommit.sha } });
+      } catch (e) {
+        if (e.status === 422) throw new Error("O repositório mudou enquanto a alteração acontecia. Nada foi aplicado — clique em Aplicar alterações de novo.");
+        throw e;
+      }
+
+      statusGerenciar.textContent = ""; statusGerenciar.className = "mini";
+      mostrarResultado("ok",
+        `<strong>Pronto! Portfólio atualizado (${esc(detalhes.join(", "))}).</strong>
+         <p>O GitHub Pages publica sozinho em 1–2 minutos. <a href="https://github.com/${OWNER}/${REPO}/commit/${novoCommit.sha}" target="_blank" rel="noopener">Ver commit ↗</a> · <a href="${SITE}" target="_blank" rel="noopener">Abrir o site ↗</a></p>`);
+      gerencia.aplicando = false;
+      await carregarGerencia();
+    } catch (e) {
+      statusGerenciar.textContent = "Não deu certo: " + (e.message || "erro inesperado.");
+      statusGerenciar.className = "mini err";
+      mostrarResultado("err", `<strong>Não deu certo:</strong> ${esc(e.message || "erro inesperado.")}<p>Nada foi alterado no site. Corrija o que precisar e clique em <em>Aplicar alterações</em> de novo.</p>`);
+    } finally {
+      gerencia.aplicando = false;
+      renderGerencia();
+    }
+  }
+  aplicarOrdem.addEventListener("click", aplicarGerencia);
+
   /* ================= INÍCIO ================= */
   render();
-  buscarNumeros().then(aplicarBase).catch(() => {
+  listarVideos().then(({ proximos, itens }) => { aplicarBase(proximos); montarGerencia(itens); }).catch(() => {
     mostrarRepoIndisponivel();
+    mostrarGerenciaErro();
     renumerar();
     render();
   });
