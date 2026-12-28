@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Painel de vídeos — Borgez Edições</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -163,12 +164,12 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
 <main>
   <section class="card">
     <h1>Adicionar vídeos ao site</h1>
-    <p class="lead">Arraste os arquivos <strong>.mp4</strong> aqui. O painel vê sozinho se o vídeo é <strong>longo</strong> (deitado) ou <strong>curto</strong> (em pé), numera na sequência certa (<code>longo-6</code>, <code>curto-7</code>…), gera a capa em JPG, <strong>comprime sozinho os vídeos acima de 95 MB</strong> (aqui no navegador, tentando manter a qualidade) e envia tudo pro GitHub num único commit. <strong>Não precisa mexer no <code>index.html</code>.</strong></p>
+    <p class="lead">Arraste os arquivos <strong>.mp4</strong> aqui. O painel vê sozinho se o vídeo é <strong>longo</strong> (deitado) ou <strong>curto</strong> (em pé), numera na sequência certa (<code>longo-6</code>, <code>curto-7</code>…), gera a capa em JPG, <strong>comprime sozinho os vídeos acima de 20 MB</strong> (aqui no navegador, tentando manter a qualidade — o GitHub recusa arquivos grandes neste envio) e envia tudo pro GitHub num único commit. <strong>Não precisa mexer no <code>index.html</code>.</strong></p>
 
     <label class="drop" id="drop" for="files">
       <span class="drop-ico" aria-hidden="true">+</span>
       <strong>Arraste os vídeos aqui ou clique para escolher</strong>
-      <small>Pode escolher vários .mp4 de uma vez · MP4 · vídeos acima de 95 MB são comprimidos automaticamente aqui no navegador (pode levar alguns minutos — deixe a aba aberta) · o site mostra até 20 vídeos de cada tipo</small>
+      <small>Pode escolher vários .mp4 de uma vez · MP4 · vídeos acima de 20 MB são comprimidos automaticamente aqui no navegador até ~20 MB (pode levar alguns minutos — deixe a aba aberta) · o site mostra até 20 vídeos de cada tipo</small>
     </label>
     <input type="file" id="files" accept="video/mp4,.mp4" multiple hidden>
 
@@ -240,8 +241,8 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
   const TOKEN_KEY = "borgez_painel_token";
 
   const CAPA = { longo: { w: 960, h: 540 }, curto: { w: 540, h: 960 } };
-  const LIMITE_ENVIO = 95 * 1048576;          // acima disso o GitHub recusa o arquivo -> comprime antes
-  const META_ENVIO = 90 * 1048576;            // tamanho alvo depois de comprimir (folga pro limite de 100 MB do GitHub)
+  const META_ENVIO = 20 * 1048576;            // tamanho alvo final: o envio por API aceita bem até ~20 MB (64 MB foi recusado com 422)
+  const LIMITE_ENVIO = META_ENVIO;            // acima disso comprime antes de enviar
   const FFMPEG_BASES = [
     { main: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js",
       worker: "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js",
@@ -357,7 +358,9 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
         } else {
           let msg = "";
           try { msg = JSON.parse(xhr.responseText).message || ""; } catch (e) {}
-          reject(new Error(mensagemErro(xhr.status, msg)));
+          const err = new Error(mensagemErro(xhr.status, msg));
+          err.status = xhr.status;
+          reject(err);
         }
       };
       xhr.onerror = () => reject(new Error("Falha de rede ao enviar o arquivo. Confira sua internet e tente de novo."));
@@ -478,7 +481,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
         const pct = Math.round((i.prog || 0) * 100);
         const base = i.tentativa > 1
           ? `Comprimindo de novo para caber (tentativa ${i.tentativa})… ${pct}%`
-          : `Comprimindo vídeo… ${pct}% (${fmtMB(i.tamanhoOriginal || i.file.size)} → até ${fmtMB(META_ENVIO)})`;
+          : `Comprimindo vídeo… ${pct}% (${fmtMB(i.tamanhoOriginal || i.file.size)} → até ${fmtMB(i.alvo || META_ENVIO)})`;
         return i.prog >= 0.99 ? base + " — finalizando…" : base;
       }
       case "pronto": return [i.nota, i.aviso || "Pronto para enviar"].filter(Boolean).join(" · ");
@@ -647,18 +650,19 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     bombearCompressao();
   }
 
-  async function comprimirParaFila(item) {
+  async function comprimirParaFila(item, alvoInicial) {
     item.status = "comprimindo";
     item.etapa = "carregar";
     item.prog = 0;
     item.tentativa = 0;
     item.msg = "";
     item.nota = "";
+    item.alvo = alvoInicial || META_ENVIO;
     if (!item.tamanhoOriginal) item.tamanhoOriginal = item.file.size;
     atualizarLinha(item);
     render();
     try {
-      await comprimir(item);
+      await comprimir(item, item.alvo);
       item.status = "pronto";
       item.etapa = "video";
       item.prog = 0;
@@ -668,12 +672,33 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
       item.status = "erro";
       item.prog = 0;
       item.msg = "Não consegui comprimir automaticamente (" + (e.message || "erro") + "). O arquivo tem " +
-        fmtMB(item.tamanhoOriginal || item.file.size) + " e passa do limite de 95 MB do GitHub. Tente de novo ou comprima em outro programa.";
+        fmtMB(item.tamanhoOriginal || item.file.size) + ", maior que o limite prático de " + fmtMB(META_ENVIO) + " do GitHub neste envio. Tente de novo ou comprima em outro programa.";
       if (ffmpeg) { try { ffmpeg.terminate(); } catch (e2) {} ffmpeg = null; }
       return false;
     } finally {
       atualizarLinha(item);
       render();
+    }
+  }
+
+  // Sobe o vídeo como blob; se o GitHub recusar pelo tamanho (422 "input too large"),
+  // comprime de novo com um alvo menor e tenta de novo (até 3 vezes).
+  async function enviarVideoComRetry(item, token) {
+    for (let vez = 1; ; vez++) {
+      try {
+        const b64 = await paraBase64(item.file);
+        return await enviarBlob(b64, token, p => { item.prog = p; atualizarLinha(item); });
+      } catch (e) {
+        const grandeDemais = e.status === 422 && /too large/i.test(e.message || "");
+        if (!grandeDemais || vez >= 3) throw e;
+        statusGh.textContent = `O GitHub recusou ${item.file.name} pelo tamanho — comprimindo mais e tentando de novo…`;
+        statusGh.className = "mini wait";
+        const alvo = Math.max(4 * 1048576, Math.floor(item.file.size / 2));
+        const ok = await comprimirParaFila(item, alvo);
+        if (!ok) throw e;
+        item.status = "enviando"; item.etapa = "video"; item.prog = 0; item.msg = "";
+        atualizarLinha(item);
+      }
     }
   }
 
@@ -693,7 +718,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     }
   }
 
-  async function comprimir(item) {
+  async function comprimir(item, alvoInicial) {
     const dur = item.dur > 0 ? item.dur : 0;
     if (!dur) throw new Error("não consegui descobrir a duração do vídeo");
     const ff = await carregarFfmpeg();
@@ -702,7 +727,9 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     const bytes = new Uint8Array(await original.arrayBuffer());
     await ff.writeFile(entrada, bytes);
     item.etapa = "codificar";
-    let alvo = META_ENVIO;
+    const alvoMeta = alvoInicial || META_ENVIO;
+    item.alvo = alvoMeta;
+    let alvo = alvoMeta;
     let plano = null;
     let resultado = null;
     let ultimoTamanho = 0;
@@ -715,7 +742,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
         const totalKbps = (alvo * 8 * 0.955) / dur / 1000;
         const audioKbps = totalKbps > 400 ? 128 : totalKbps > 240 ? 96 : 64;
         const videoKbps = Math.floor(totalKbps - audioKbps);
-        if (videoKbps < 80) throw new Error("o vídeo é longo demais para caber em 90 MB com qualidade mínima");
+        if (videoKbps < 80) throw new Error("o vídeo é longo demais para caber em " + fmtMB(alvoMeta) + " com qualidade mínima");
 
         if (tentativa === 1 && item.w && item.h) {
           // se o bitrate disponível for baixo demais para a resolução, reduz um pouco a resolução
@@ -760,15 +787,15 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
         const out = dados instanceof Uint8Array ? dados : new Uint8Array(dados);
         ultimoTamanho = out.byteLength;
         await ff.deleteFile(saida).catch(() => {});
-        if (ultimoTamanho <= META_ENVIO) { resultado = out; break; }
+        if (ultimoTamanho <= alvoMeta) { resultado = out; break; }
         // passou do alvo: reduz o bitrate proporcionalmente e tenta de novo
-        alvo = Math.floor(alvo * (META_ENVIO / ultimoTamanho) * 0.94);
+        alvo = Math.floor(alvo * (alvoMeta / ultimoTamanho) * 0.94);
         item.prog = 0;
         atualizarLinha(item);
       }
       if (!resultado) throw new Error("mesmo depois de 4 tentativas o arquivo ficou com " + fmtMB(ultimoTamanho));
       const novo = new File([resultado], original.name, { type: "video/mp4", lastModified: Date.now() });
-      item.tamanhoOriginal = original.size;
+      if (!item.comprimido) item.tamanhoOriginal = original.size;
       item.file = novo;
       item.comprimido = true;
       item.nota = `Comprimido: ${fmtMB(item.tamanhoOriginal)} → ${fmtMB(novo.size)}`;
@@ -827,7 +854,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
     }
     const grandes = pend.find(i => i.file.size > LIMITE_ENVIO);
     if (grandes) {
-      statusGh.textContent = `${grandes.file.name} tem ${fmtMB(grandes.file.size)} e passa do limite de 95 MB do GitHub. A compressão automática não deu certo — confira o aviso no item da fila e tente de novo.`;
+      statusGh.textContent = `${grandes.file.name} tem ${fmtMB(grandes.file.size)}, maior que o limite prático de ${fmtMB(META_ENVIO)} do GitHub neste envio. A compressão automática não deu certo — confira o aviso no item da fila e tente de novo.`;
       statusGh.className = "mini err";
       return;
     }
@@ -863,8 +890,7 @@ footer{max-width:1020px;margin:0 auto;padding:.4rem 1.2rem 2rem;color:var(--mute
         item.status = "enviando"; item.etapa = "video"; item.prog = 0; item.msg = "";
         atualizarLinha(item);
 
-        const b64 = await paraBase64(item.file);
-        const vb = await enviarBlob(b64, token, p => { item.prog = p; atualizarLinha(item); });
+        const vb = await enviarVideoComRetry(item, token);
         tree.push({ path: `${item.nome}.mp4`, mode: "100644", type: "blob", sha: vb.sha });
 
         if (item.capaBlob) {
